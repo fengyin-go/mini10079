@@ -94,7 +94,7 @@
     </div>
 
     <div v-if="acting" class="modal-backdrop" data-testid="action-modal">
-      <form class="modal" @submit.prevent="submitAction">
+      <form class="modal" @submit.prevent="runAction">
         <h3>{{ acting.action }} · {{ meta.entity }} {{ acting.row.id }}</h3>
         <p class="page-desc">当前状态：{{ acting.row.status }}；第 {{ acting.row.version ?? 1 }} 版</p>
         <label class="create-field">
@@ -173,4 +173,7 @@ const {
   openDetail,
   closeDetail,
 } = useWorkbench(props.moduleKey)
+
+// 动作确认统一走 runAction，模板与后续抽出的入口共用同一个提交口。
+const runAction = submitAction
 </script>
