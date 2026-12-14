@@ -251,3 +251,8 @@ h2 {
     max-height: 90dvh;
   }
 }
+
+.table-scroll { overflow-x: auto; }
+.link-list { list-style: none; margin: 8px 0; padding: 0; font-size: 13px; }
+.link-list li { padding: 4px 0; border-bottom: 1px solid var(--border); }
+.hint-text { color: var(--muted); }

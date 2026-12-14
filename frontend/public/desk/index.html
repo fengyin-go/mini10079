@@ -1,32 +1,30 @@
 <!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#166554"><title>专利申请材料分拣台</title><link rel="stylesheet" href="./desk.css">
-</head><body><main><header><a href="/case">业务模块</a><h1>专利申请材料分拣台</h1><p>输入一条反馈，核对相近样本，复核后用于后续分类。</p></header>
+</head><body><main><header><a href="/case">业务模块</a><h1>专利申请材料分拣台</h1><p>选一件申请案，分类器在本机给出技术领域与相近申请；置信度不够时只留复核单，复核结论会回到下一次预测。</p></header>
 <output id="status" aria-live="polite"></output><section>
-  <h2>分析反馈</h2>
+  <h2>对申请案跑一次分拣</h2>
   <form id="form">
-    <label
-      >用户原文<textarea
-        id="message"
-        minlength="2"
-        maxlength="1500"
-        required
-        placeholder="例如：登录页面收不到验证码"
-      ></textarea></label
-    ><button>预测主题</button>
+    <label>申请编号<input id="case" required placeholder="例如：CASE-0001" /></label>
+    <label>代理人<input id="operator" placeholder="例如：周敏" /></label>
+    <button>预测领域</button>
   </form>
+  <p id="threshold" class="hint"></p>
 </section>
 <section id="result" hidden>
   <h2>本条判断</h2>
   <p id="prediction"></p>
-  <p id="example"></p>
+  <p id="confidence"></p>
+  <ul id="similar"></ul>
   <form id="review">
-    <label>人工确认的主题<select id="label"></select></label
-    ><button>保存复核</button>
+    <label>代理师确认的领域<select id="label"></select></label>
+    <label>复核理由<textarea id="reason" minlength="8" maxlength="400" required placeholder="写清为什么这样判，至少 8 个字"></textarea></label>
+    <button>保存复核</button>
   </form>
+  <p id="reflow" class="hint"></p>
 </section>
 <section>
-  <h2>近期反馈</h2>
+  <h2>近期预测</h2>
   <div id="items"></div>
 </section>
 </main><script type="module" src="./main.js"></script></body></html>

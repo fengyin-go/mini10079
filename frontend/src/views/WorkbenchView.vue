@@ -6,6 +6,10 @@
         <p class="page-desc">{{ meta.desc }}</p>
       </div>
       <div class="page-actions">
+        <label class="filter-item">
+          <span>经办人</span>
+          <input v-model="operator" data-testid="operator" placeholder="例如：周敏" />
+        </label>
         <button class="btn primary" data-testid="open-create" type="button" @click="openCreate">
           登记{{ meta.entity }}
         </button>
@@ -56,9 +60,12 @@
               class="link"
               type="button"
               :data-testid="`action-${row.id}-${action}`"
-              @click="runAction(action, row)"
+              @click="openAction(row, action)"
             >
               {{ action }}
+            </button>
+            <button class="link" type="button" :data-testid="`detail-${row.id}`" @click="openDetail(row)">
+              关联与回执
             </button>
           </td>
         </tr>
@@ -86,109 +93,84 @@
       </form>
     </div>
 
+    <div v-if="acting" class="modal-backdrop" data-testid="action-modal">
+      <form class="modal" @submit.prevent="submitAction">
+        <h3>{{ acting.action }} · {{ meta.entity }} {{ acting.row.id }}</h3>
+        <p class="page-desc">当前状态：{{ acting.row.status }}；第 {{ acting.row.version ?? 1 }} 版</p>
+        <label class="create-field">
+          <span>备注（写明原因或结论）</span>
+          <input v-model="remark" data-testid="action-remark" placeholder="例如：改判为 机械结构" />
+        </label>
+        <div class="page-actions">
+          <button class="btn" type="button" @click="acting = null">取消</button>
+          <button class="btn primary" data-testid="submit-action" type="submit" :disabled="running">
+            {{ running ? '提交中…' : '确认执行' }}
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div v-if="detail" class="modal-backdrop" data-testid="detail-modal">
+      <div class="modal">
+        <h3>{{ meta.entity }} {{ detail.id }} 的关联单据与回执</h3>
+        <ul class="link-list">
+          <li v-for="item in related" :key="`${item.module}-${item.id}`">
+            {{ item.label }} · {{ item.module }} {{ item.id }} · {{ item.status }} · {{ item.value }}
+          </li>
+          <li v-if="!related.length">没有关联单据</li>
+        </ul>
+        <ul class="link-list">
+          <li v-for="item in receipts" :key="item.key">
+            {{ item.action }} · {{ item.operator || '未署名' }} · {{ item.created_at }}
+          </li>
+          <li v-if="!receipts.length">还没有操作回执</li>
+        </ul>
+        <div class="page-actions">
+          <button class="btn" type="button" @click="closeDetail">关闭</button>
+        </div>
+      </div>
+    </div>
+
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
+      <span v-if="notice" class="hint-text">{{ notice }}</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
     </footer>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-
-import {
-  createEntry,
-  downloadEntries,
-  listEntries,
-  moduleMeta,
-  runAction as applyAction,
-} from '@/api/backend-service'
-import type { EntryRow } from '@/data/types'
+import { useWorkbench } from '@/composables/useWorkbench'
 
 const props = defineProps<{ moduleKey: string }>()
-const meta = moduleMeta(props.moduleKey)
-const rows = ref<EntryRow[]>([])
-const total = ref(0)
-const errorMessage = ref('')
-const filters = ref<Record<string, string>>({})
-const filterFields = meta.fields.slice(0, 3)
-const showCreate = ref(false)
-const creating = ref(false)
-const createValues = ref<Record<string, string>>({})
-const stats = computed(() => [
-  { label: meta.metrics[0], value: total.value },
-  { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
-  {
-    label: meta.metrics[2],
-    value: rows.value.filter((row) => row.status === (meta.statuses.includes('已确认') ? '已确认' : meta.statuses[meta.statuses.length - 1])).length,
-  },
-])
-const statusSummary = computed(() =>
-  meta.statuses.map((status) => ({
-    status,
-    count: rows.value.filter((row) => String(row.status) === status).length,
-  })),
-)
-
-function resetFilters() {
-  filters.value = {}
-  void reload()
-}
-
-async function exportRows() {
-  errorMessage.value = ''
-  try {
-    await downloadEntries(meta.key, filters.value)
-  } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '导出失败'
-  }
-}
-
-function openCreate() {
-  createValues.value = Object.fromEntries(meta.fields.map((field) => [field, '']))
-  errorMessage.value = ''
-  showCreate.value = true
-}
-
-async function submitCreate() {
-  creating.value = true
-  errorMessage.value = ''
-  try {
-    const result = await createEntry(meta.key, createValues.value)
-    if (!result.ok) throw new Error(result.message)
-    showCreate.value = false
-    await reload()
-  } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '登记失败'
-  } finally {
-    creating.value = false
-  }
-}
-
-async function runAction(action: string, row: EntryRow) {
-  errorMessage.value = ''
-  try {
-    const result = await applyAction(meta.key, Number(row.id), action)
-    if (!result.ok) throw new Error(result.message)
-    await reload()
-  } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '操作失败'
-  }
-}
-
-let requestNumber = 0
-async function reload() {
-  const current = ++requestNumber
-  errorMessage.value = ''
-  try {
-    const payload = await listEntries(meta.key, filters.value)
-    if (current !== requestNumber) return
-    rows.value = payload.items
-    total.value = payload.total
-  } catch (error) {
-    if (current === requestNumber) errorMessage.value = error instanceof Error ? error.message : '业务列表读取失败'
-  }
-}
-
-onMounted(reload)
+const {
+  meta,
+  rows,
+  total,
+  errorMessage,
+  notice,
+  filters,
+  filterFields,
+  showCreate,
+  creating,
+  createValues,
+  acting,
+  remark,
+  operator,
+  running,
+  detail,
+  related,
+  receipts,
+  stats,
+  statusSummary,
+  reload,
+  resetFilters,
+  exportRows,
+  openCreate,
+  submitCreate,
+  openAction,
+  submitAction,
+  openDetail,
+  closeDetail,
+} = useWorkbench(props.moduleKey)
 </script>
